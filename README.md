@@ -386,6 +386,57 @@ number of call minutes a month, counted per participant.
 
 `calls` 模組讓 Chat API 的對話直接通話（語音或視訊，最多 8 人），以 `chat` 模組和 WebRTC 為基礎。`CallSession.start` 發起並加入、`CallSession.join` 接聽、`chat.incomingCalls()` 告訴你有誰打來；`remoteVideoTracks` 是其他人的畫面，聲音會自動播放。媒體伺服器由 Hibira 負責，App 需先在 Chat API 設定開啟通話。每個方案每月含一定的通話分鐘數（以每位參與者計）。
 
+## Waiting room
+
+`io.hibira.waitingroom` queues inside the app before calling an API that a
+[Hibira waiting room](https://hibira.io/guides/waiting-room) protects (a
+ticket drop, a launch). It follows the line live, exchanges the ticket for
+a pass when it's the app's turn, and sends the pass as the room's cookie
+(`hibira_wr_<room>`), so every Hibira waiting room gate (edge templates,
+framework middlewares) lets the app through. Plain Kotlin, API 24 up.
+
+```groovy
+dependencies {
+    implementation 'com.github.hibira-io.hibira-push-android:waitingroom:1.4.0'
+}
+```
+
+```kotlin
+val prefs = getSharedPreferences("hibira", MODE_PRIVATE)
+val room = WaitingRoom(
+    key = "APP_KEY", room = "presale",
+    code = intent.data?.getQueryParameter("code"), // optional access code or signed invite
+    store = object : TicketStore {
+        override fun load(key: String) = prefs.getString(key, null)
+        override fun save(key: String, ticket: String?) = prefs.edit().putString(key, ticket).apply()
+    },
+)
+room.start()
+
+lifecycleScope.launch {
+    room.state.collect { s ->
+        when (s) {
+            is WaitingRoomState.Waiting -> show("${s.position} in line, about ${s.etaMinutes?.let { Math.ceil(it).toInt() } ?: "…"} min")
+            is WaitingRoomState.Turn -> openCheckout()
+            is WaitingRoomState.Closed -> show("Sold out")
+            is WaitingRoomState.Failed -> show(s.message) // s.code: code_required, bad_code, ...
+            else -> showSpinner()
+        }
+    }
+}
+
+// Your API client: the pass goes with every request once it's the app's turn.
+val api = OkHttpClient.Builder().addInterceptor(room.interceptor()).build()
+```
+
+`code` takes a shared access code or an invite your server signed
+(`signInvite` in `@hibira-io/waiting-room/server`): a code that skips the
+line goes straight to `Turn` with `priority = true`, and a refused code in
+an invite-only room ends in `Failed`. Pass `user` for one-place-per-customer
+rooms. With a `TicketStore`, the app keeps its place after a restart.
+
+中文摘要：`io.hibira.waitingroom` 讓 App 在呼叫受等候室保護的 API 前先在 App 內排隊，即時顯示順位，輪到時取得 pass，用 `room.interceptor()` 以 `hibira_wr_<room>` cookie 帶到你的 API。`code` 可帶存取碼或伺服器簽的邀請（直接入場或加入僅限受邀的隊伍），`TicketStore` 讓重開 App 後保留位置。
+
 ## Building
 
 ```sh
