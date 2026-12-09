@@ -2,4 +2,4 @@
 jdk:
   - openjdk17
 install:
-  - ./gradlew :push:publishReleasePublicationToMavenLocal :chat:publishReleasePublicationToMavenLocal :chat-ui:publishReleasePublicationToMavenLocal
+  - ./gradlew :push:publishReleasePublicationToMavenLocal :chat:publishReleasePublicationToMavenLocal :chat-ui:publishReleasePublicationToMavenLocal :calls:publishReleasePublicationToMavenLocal

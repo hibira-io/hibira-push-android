@@ -1,0 +1,67 @@
+plugins {
+    id 'com.android.library'
+    id 'org.jetbrains.kotlin.android'
+    id 'maven-publish'
+}
+
+def sdkVersion = '1.4.0'
+
+android {
+    namespace 'io.hibira.chat.calls'
+    compileSdk 34
+
+    defaultConfig {
+        minSdk 24
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    publishing {
+        singleVariant('release') {
+            withSourcesJar()
+        }
+    }
+}
+
+dependencies {
+    api project(':chat')
+    api 'io.github.webrtc-sdk:android:150.7871.10'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3'
+
+    testImplementation 'junit:junit:4.13.2'
+}
+
+afterEvaluate {
+    publishing {
+        publications {
+            release(MavenPublication) {
+                from components.release
+                groupId = 'io.hibira'
+                artifactId = 'calls'
+                version = sdkVersion
+                pom {
+                    name = 'Hibira Chat calls for Android'
+                    description = 'Voice and video calls in Hibira Chat API conversations, with WebRTC'
+                    url = 'https://hibira.io/chat-api'
+                    licenses {
+                        license {
+                            name = 'MIT'
+                            url = 'https://github.com/hibira-io/hibira-push-android/blob/main/LICENSE.md'
+                        }
+                    }
+                    scm {
+                        url = 'https://github.com/hibira-io/hibira-push-android'
+                        connection = 'scm:git:https://github.com/hibira-io/hibira-push-android.git'
+                    }
+                }
+            }
+        }
+    }
+}

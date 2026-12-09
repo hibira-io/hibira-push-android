@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - `chat`: `conversations(previews = true)` and `conversationList(previews = true)`
   return and keep live each conversation's `lastMessage` (needs the server's
   `include=last_message`).
+- The `calls` module (`com.github.hibira-io.hibira-push-android:calls`): voice
+  and video calls in Chat API conversations with WebRTC (`CallSession.start` /
+  `join`, mute, camera, leave, remote video tracks).
+- `chat`: the call routes on `ChatClient` (`startCall`, `activeCall`,
+  `joinCall`, `declineCall`, `leaveCall`, `callTracks`, `closeCallTracks`,
+  `renegotiate`, `callState`, `callHeartbeat`), `chat.call` events in
+  `callEvents`, and `incomingCalls()` for the ringing screen.
 
 ## [1.3.0] - 2026-11-24
 
