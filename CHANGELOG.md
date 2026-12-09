@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
-## [1.4.0] - 2026-12-09
+## [1.4.0] - Unreleased
 
 ### Added
 - Waiting room module (`com.github.hibira-io.hibira-push-android:waitingroom`):
@@ -13,6 +13,22 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
   `TicketStore`, and takes the pass on the app's turn. `interceptor()` /
   `PassInterceptor` send it to your API as the room's cookie. Access codes
   and signed invites (`code`) skip the line or open invite-only rooms.
+- The `chat-ui` module (`com.github.hibira-io.hibira-push-android:chat-ui`): a
+  Jetpack Compose chat UI kit. `ConversationList` (previews, times, unread
+  badges) and `ConversationView` (grouped bubbles, day separators, history
+  paging, Seen, typing, reactions, images and files, edit/delete/translate/
+  report from a long press), plus `ChatComposer`, `TypingIndicator`,
+  `ChatAvatar` and `HibiraChatTheme` (light/dark colours, strings in 7 languages).
+- `chat`: `conversations(previews = true)` and `conversationList(previews = true)`
+  return and keep live each conversation's `lastMessage` (needs the server's
+  `include=last_message`).
+- The `calls` module (`com.github.hibira-io.hibira-push-android:calls`): voice
+  and video calls in Chat API conversations with WebRTC (`CallSession.start` /
+  `join`, mute, camera, leave, remote video tracks).
+- `chat`: the call routes on `ChatClient` (`startCall`, `activeCall`,
+  `joinCall`, `declineCall`, `leaveCall`, `callTracks`, `closeCallTracks`,
+  `renegotiate`, `callState`, `callHeartbeat`), `chat.call` events in
+  `callEvents`, and `incomingCalls()` for the ringing screen.
 
 ## [1.3.0] - 2026-11-24
 

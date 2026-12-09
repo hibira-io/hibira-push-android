@@ -50,6 +50,10 @@ class ChatClient @JvmOverloads constructor(
 
     private val _events = MutableSharedFlow<ChatEvent>(extraBufferCapacity = 256)
     private val _live = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    private val _callEvents = MutableSharedFlow<CallEvent>(extraBufferCapacity = 64)
+
+    /** `chat.call` events: calls starting, people joining and leaving, calls ending. */
+    val callEvents: SharedFlow<CallEvent> = _callEvents.asSharedFlow()
 
     /** Chat events for this user, from [handleEvent] or a [ChatSocket]. */
     val events: SharedFlow<ChatEvent> = _events.asSharedFlow()
@@ -77,6 +81,11 @@ class ChatClient @JvmOverloads constructor(
     fun handleEvent(name: String, data: String): Boolean = handleEvent(name, JsonValues.parseData(data))
 
     internal fun handleEvent(name: String, data: Any?): Boolean {
+        if (name == "chat.call") {
+            val e = CallEvent.parse(data) ?: return false
+            _callEvents.tryEmit(e)
+            return true
+        }
         val event = ChatEvent.parse(name, data) ?: return false
         _events.tryEmit(event)
         return true
@@ -136,10 +145,13 @@ class ChatClient @JvmOverloads constructor(
         })
     }
 
-    /** The user's conversations, latest activity first, each with its unread count. */
+    /**
+     * The user's conversations, latest activity first, each with its unread
+     * count; with [previews], each also has [Conversation.lastMessage].
+     */
     @JvmOverloads
-    suspend fun conversations(limit: Int? = null, before: String? = null): ConversationPage {
-        val d = call("GET", listOf("conversations"), query = mapOf("limit" to limit, "before" to before))
+    suspend fun conversations(limit: Int? = null, before: String? = null, previews: Boolean = false): ConversationPage {
+        val d = call("GET", listOf("conversations"), query = mapOf("limit" to limit, "before" to before, "include" to if (previews) "last_message" else null))
         return ConversationPage(d["conversations"].asList().map { Conversation.fromJson(it.asMap()) }, d.str("next") ?: "")
     }
 
@@ -258,13 +270,97 @@ class ChatClient @JvmOverloads constructor(
         return attachment
     }
 
+    // ---- calls --------------------------------------------------------------
+
+    private fun callPath(id: String, callId: String? = null) = conv(id) + "calls" + listOfNotNull(callId)
+
+    /**
+     * Starts a call in a conversation (it rings the other members), or
+     * returns the one in progress. Join it with [joinCall], or with
+     * `CallSession` from the `calls` module.
+     */
+    @JvmOverloads
+    suspend fun startCall(id: String, video: Boolean = false, metadata: Map<String, Any?>? = null): Pair<ChatCall, Boolean> {
+        val d = call("POST", callPath(id), buildMap { put("video", video); if (metadata != null) put("metadata", metadata) })
+        return ChatCall.fromJson(d["call"].asMap()) to (d["created"] == true)
+    }
+
+    /** The conversation's call in progress, or null. */
+    suspend fun activeCall(id: String): ChatCall? =
+        call("GET", callPath(id))["call"].asMap().takeIf { it.isNotEmpty() }?.let { ChatCall.fromJson(it) }
+
+    /** Joins a call: the ICE servers for the peer connection and how often to send heartbeats. */
+    suspend fun joinCall(id: String, callId: String): CallJoin {
+        val d = call("POST", callPath(id, callId) + "join", emptyMap())
+        return CallJoin(
+            call = ChatCall.fromJson(d["call"].asMap()),
+            iceServers = d["ice_servers"].asList().map {
+                val s = it.asMap()
+                IceServer(s["urls"].asList().mapNotNull { u -> u?.toString() }, s.str("username"), s.str("credential"))
+            },
+            heartbeatSeconds = (d.long("heartbeat_seconds") ?: 20).toInt(),
+            video = d["video"] != false,
+        )
+    }
+
+    /** Declines a ringing call. */
+    suspend fun declineCall(id: String, callId: String) {
+        call("POST", callPath(id, callId) + "decline", emptyMap())
+    }
+
+    /** Leaves a call; it ends when fewer than two are left. */
+    suspend fun leaveCall(id: String, callId: String) {
+        call("POST", callPath(id, callId) + "leave", emptyMap())
+    }
+
+    /** Publishes local tracks (with an [offer]) or subscribes to other participants' tracks. */
+    @JvmOverloads
+    suspend fun callTracks(id: String, callId: String, tracks: List<CallTrackRequest>, offer: SessionDescription? = null): CallTracksAnswer {
+        val body = buildMap<String, Any?> {
+            put("tracks", tracks.map { it.toJson() })
+            if (offer != null) put("session_description", offer.toJson())
+        }
+        return CallTracksAnswer.fromJson(call("POST", callPath(id, callId) + "tracks", body))
+    }
+
+    /** Stops tracks by transceiver mid. */
+    @JvmOverloads
+    suspend fun closeCallTracks(id: String, callId: String, mids: List<String>, force: Boolean = true) {
+        call("POST", callPath(id, callId) + listOf("tracks", "close"), mapOf("mids" to mids, "force" to force))
+    }
+
+    /** Sends the answer to an offer the media servers made. */
+    suspend fun renegotiate(id: String, callId: String, answer: SessionDescription) {
+        call("PUT", callPath(id, callId) + "renegotiate", mapOf("session_description" to answer.toJson()))
+    }
+
+    /** Shows the user as muted or with the camera off to the others. */
+    @JvmOverloads
+    suspend fun callState(id: String, callId: String, audioMuted: Boolean? = null, videoMuted: Boolean? = null): ChatCall? {
+        val body = buildMap<String, Any?> {
+            if (audioMuted != null) put("audio_muted", audioMuted)
+            if (videoMuted != null) put("video_muted", videoMuted)
+        }
+        return call("PUT", callPath(id, callId) + "state", body)["call"].asMap().takeIf { it.isNotEmpty() }?.let { ChatCall.fromJson(it) }
+    }
+
+    /** Keeps the user in the call; send it every [CallJoin.heartbeatSeconds]. */
+    suspend fun callHeartbeat(id: String, callId: String): ChatCall? =
+        call("POST", callPath(id, callId) + "heartbeat", emptyMap())["call"].asMap().takeIf { it.isNotEmpty() }?.let { ChatCall.fromJson(it) }
+
+    /** The call ringing for the user right now, from `chat.call` events. */
+    fun incomingCalls() = IncomingCalls(this)
+
     /** A live view of one conversation. Call [ConversationController.start], and [ConversationController.close] when done. */
     @JvmOverloads
     fun conversationController(id: String, pageSize: Int = 50) = ConversationController(this, id, pageSize)
 
-    /** A live view of the user's conversations with unread counts. */
+    /**
+     * A live view of the user's conversations with unread counts, and with
+     * [previews] each one's last message.
+     */
     @JvmOverloads
-    fun conversationList(pageSize: Int = 30) = ConversationListController(this, pageSize)
+    fun conversationList(pageSize: Int = 30, previews: Boolean = false) = ConversationListController(this, pageSize, previews)
 
     companion object {
         const val DEFAULT_HOST = "api.hibira.io"

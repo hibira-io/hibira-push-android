@@ -1,4 +1,4 @@
-# Hibira Push, Chat and Waiting Room for Android
+# Hibira Push and Chat for Android
 
 Two libraries in one repository:
 
@@ -6,6 +6,8 @@ Two libraries in one repository:
   notification service of Hibira.
 - `chat`: conversations, message history and live chat events for the
   [Hibira Chat API](https://hibira.io/chat-api). See [Chat](#chat).
+- `chat-ui`: ready-made Jetpack Compose chat screens on top of `chat`. See
+  [Chat UI kit](#chat-ui-kit).
 
 ## Push
 
@@ -235,6 +237,108 @@ registered under the same user ID.
 ### 中文摘要
 
 `chat` 模組是 Hibira Chat API 的 Android 用戶端：`ChatClient` 呼叫使用者路由（對話、訊息紀錄、傳送、編輯、刪除、表情回應、檢舉、已讀、輸入中、翻譯、使用者語言、附件上傳），`ChatSocket` 自己連線並以使用者身分登入，收 `chat.*` 即時事件，不需要其他 Pusher 函式庫。`conversationList()` 提供含未讀數的對話列表，`conversationController(id)` 提供單一對話的訊息、往前翻頁、輸入中與已讀狀態，斷線重連後會自動補齊。App 需要你的後端提供使用者 token（用 app secret 簽的 JWT）和使用者認證端點（`pusher.authenticateUser`）；建立對話、加成員仍由你的後端呼叫。
+
+## Chat UI kit
+
+`io.hibira.chat.ui` (module `chat-ui`) puts ready-made Jetpack Compose
+screens on top of the `chat` client, so an app gets a working chat with a
+few lines:
+
+- **`ConversationList`**: the user's conversations, latest first, with
+  avatar, title, last-message preview, time and unread badge; live, with
+  paging as the user scrolls.
+- **`ConversationView`**: one conversation: bubbles grouped by sender, day
+  separators, older messages as the user scrolls up, "Seen" under your last
+  read message, typing indicator, reaction chips, images and files (system
+  file picker built in), edited/deleted states, and a long-press menu to
+  react, copy, edit, delete, translate or report. The composer follows the
+  keyboard.
+- **`ChatComposer`**, **`TypingIndicator`**, **`ChatAvatar`** and the
+  formatting helpers on their own, for custom layouts.
+- **`HibiraChatTheme`**: `lightChatColors()` / `darkChatColors()` (follows
+  the system by default) or your own colours, built-in strings in English,
+  繁體中文, 简体中文, 日本語, 한국어, ไทย and Tiếng Việt, all replaceable.
+
+Using an AI coding assistant? Add the [Hibira MCP server](https://hibira.io/mcp-server)
+and ask: *"Add a chat screen with Hibira's Android chat UI kit, with a
+user-token endpoint on my server."*
+
+```groovy
+dependencies {
+    implementation 'com.github.hibira-io.hibira-push-android:chat-ui:1.4.0'
+}
+```
+
+```kotlin
+val chat = ChatClient(appId = "YOUR_APP_ID", token = { api.fetchChatToken() })
+ChatSocket(key = "YOUR_APP_KEY", client = chat, authenticator = ChatSocket.endpoint("https://api.example.com/pusher/user-auth")).connect()
+
+setContent {
+    HibiraChatTheme(displayName = { id -> users[id]?.name ?: id }, avatarUrl = { id -> users[id]?.photo }) {
+        var open by remember { mutableStateOf<String?>(null) }
+        val id = open
+        if (id == null) ConversationList(chat, onSelect = { open = it.id })
+        else ConversationView(chat, id, language = "zh-TW")
+    }
+}
+```
+
+Pass `colors = lightChatColors().copy(accent = Color(0xFFE5484D))` to
+restyle, `strings = ChatStrings.English.copy(placeholder = "Ask us anything")`
+to reword, `allowAttachments = false` to hide the file button. The list asks
+the server for each conversation's last message (`include=last_message`);
+`previews = false` skips it. Images load with Coil.
+
+### 中文摘要
+
+`chat-ui` 模組是現成的 Jetpack Compose 聊天畫面：`ConversationList`（對話列表，含最後一則訊息預覽、時間、未讀數）與 `ConversationView`（訊息泡泡、日期分隔、往上捲載入更早訊息、已讀、輸入中、表情回應、圖片與檔案、長按選單可回應／複製／編輯／刪除／翻譯／檢舉）。`HibiraChatTheme` 可設定淺色／深色、7 種語言字串、使用者名稱與頭像。
+
+## Calls
+
+The `calls` module adds voice and video calls of up to 8 people to any Chat
+API conversation, on top of `chat` and WebRTC
+([webrtc-sdk/android](https://github.com/webrtc-sdk/android)). Hibira keeps
+track of who is in the call and runs the media servers, so you need no media
+server of your own. Turn calls on for the app first (Chat API settings in the
+portal, or `PUT /apps/{app_id}/chat/calls/settings` with an API token).
+
+```groovy
+dependencies {
+    implementation 'com.github.hibira-io.hibira-push-android:calls:1.4.0'
+}
+```
+
+Ask for `RECORD_AUDIO` (and `CAMERA` for video) at runtime before joining; the
+module's manifest declares them.
+
+```kotlin
+// Ring the other members and join (video publishes the front camera):
+val call = CallSession.start(context, chat, "trip-1", video = true)
+
+// Someone else's call: ringing holds it until it is answered or ends.
+val incoming = chat.incomingCalls().apply { start(lifecycleScope) }
+incoming.ringing.collect { c -> /* show answer / decline */ }
+// Answer:  CallSession.join(context, chat, c.conversationId, c.id)
+// Decline: incoming.decline()
+
+// In the call: show others' video in a SurfaceViewRenderer
+renderer.init(call.eglBase.eglBaseContext, null)
+call.remoteVideoTracks.collect { tracks -> tracks[userId]?.addSink(renderer) }  // audio plays by itself
+call.setMuted(true)
+call.setCamera(false)
+call.leave()                                      // the call ends when fewer than two are left
+```
+
+`ChatClient` also has the call routes on their own (`startCall`,
+`activeCall`, `joinCall`, `declineCall`, `leaveCall`, `callTracks`,
+`renegotiate`, `callState`, `callHeartbeat`) and `chat.call` events in
+`callEvents`, for use with another WebRTC library. Members get a push
+notification when a call rings while the app is closed. Each plan includes a
+number of call minutes a month, counted per participant.
+
+### 中文摘要
+
+`calls` 模組讓 Chat API 的對話直接通話（語音或視訊，最多 8 人），以 `chat` 模組和 WebRTC 為基礎。`CallSession.start` 發起並加入、`CallSession.join` 接聽、`chat.incomingCalls()` 告訴你有誰打來；`remoteVideoTracks` 是其他人的畫面，聲音會自動播放。媒體伺服器由 Hibira 負責，App 需先在 Chat API 設定開啟通話。每個方案每月含一定的通話分鐘數（以每位參與者計）。
 
 ## Waiting room
 
