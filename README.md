@@ -1,4 +1,4 @@
-# Hibira Push and Chat for Android
+# Hibira Push, Chat and Waiting Room for Android
 
 Two libraries in one repository:
 
@@ -43,7 +43,7 @@ plugins {
 
 dependencies {
     implementation 'com.google.firebase:firebase-messaging:23.4.0'
-    implementation 'com.github.hibira-io:hibira-push-android:1.3.0'
+    implementation 'com.github.hibira-io:hibira-push-android:1.4.0'
 }
 ```
 
@@ -129,11 +129,11 @@ the user and receives the `chat.*` events on the user's channel.
 
 ```groovy
 dependencies {
-    implementation 'com.github.hibira-io.hibira-push-android:chat:1.3.0'
+    implementation 'com.github.hibira-io.hibira-push-android:chat:1.4.0'
 }
 ```
 
-(`com.github.hibira-io.hibira-push-android:push-android:1.3.0` is the push
+(`com.github.hibira-io.hibira-push-android:push-android:1.4.0` is the push
 library on its own.)
 
 ### Your server
@@ -235,6 +235,57 @@ registered under the same user ID.
 ### 中文摘要
 
 `chat` 模組是 Hibira Chat API 的 Android 用戶端：`ChatClient` 呼叫使用者路由（對話、訊息紀錄、傳送、編輯、刪除、表情回應、檢舉、已讀、輸入中、翻譯、使用者語言、附件上傳），`ChatSocket` 自己連線並以使用者身分登入，收 `chat.*` 即時事件，不需要其他 Pusher 函式庫。`conversationList()` 提供含未讀數的對話列表，`conversationController(id)` 提供單一對話的訊息、往前翻頁、輸入中與已讀狀態，斷線重連後會自動補齊。App 需要你的後端提供使用者 token（用 app secret 簽的 JWT）和使用者認證端點（`pusher.authenticateUser`）；建立對話、加成員仍由你的後端呼叫。
+
+## Waiting room
+
+`io.hibira.waitingroom` queues inside the app before calling an API that a
+[Hibira waiting room](https://hibira.io/guides/waiting-room) protects (a
+ticket drop, a launch). It follows the line live, exchanges the ticket for
+a pass when it's the app's turn, and sends the pass as the room's cookie
+(`hibira_wr_<room>`), so every Hibira waiting room gate (edge templates,
+framework middlewares) lets the app through. Plain Kotlin, API 24 up.
+
+```groovy
+dependencies {
+    implementation 'com.github.hibira-io.hibira-push-android:waitingroom:1.4.0'
+}
+```
+
+```kotlin
+val prefs = getSharedPreferences("hibira", MODE_PRIVATE)
+val room = WaitingRoom(
+    key = "APP_KEY", room = "presale",
+    code = intent.data?.getQueryParameter("code"), // optional access code or signed invite
+    store = object : TicketStore {
+        override fun load(key: String) = prefs.getString(key, null)
+        override fun save(key: String, ticket: String?) = prefs.edit().putString(key, ticket).apply()
+    },
+)
+room.start()
+
+lifecycleScope.launch {
+    room.state.collect { s ->
+        when (s) {
+            is WaitingRoomState.Waiting -> show("${s.position} in line, about ${s.etaMinutes?.let { Math.ceil(it).toInt() } ?: "…"} min")
+            is WaitingRoomState.Turn -> openCheckout()
+            is WaitingRoomState.Closed -> show("Sold out")
+            is WaitingRoomState.Failed -> show(s.message) // s.code: code_required, bad_code, ...
+            else -> showSpinner()
+        }
+    }
+}
+
+// Your API client: the pass goes with every request once it's the app's turn.
+val api = OkHttpClient.Builder().addInterceptor(room.interceptor()).build()
+```
+
+`code` takes a shared access code or an invite your server signed
+(`signInvite` in `@hibira-io/waiting-room/server`): a code that skips the
+line goes straight to `Turn` with `priority = true`, and a refused code in
+an invite-only room ends in `Failed`. Pass `user` for one-place-per-customer
+rooms. With a `TicketStore`, the app keeps its place after a restart.
+
+中文摘要：`io.hibira.waitingroom` 讓 App 在呼叫受等候室保護的 API 前先在 App 內排隊，即時顯示順位，輪到時取得 pass，用 `room.interceptor()` 以 `hibira_wr_<room>` cookie 帶到你的 API。`code` 可帶存取碼或伺服器簽的邀請（直接入場或加入僅限受邀的隊伍），`TicketStore` 讓重開 App 後保留位置。
 
 ## Building
 

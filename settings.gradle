@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 rootProject.name = 'hibira-push-android'
 include ':push'
 include ':chat'
+include ':waitingroom'
