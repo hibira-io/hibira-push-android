@@ -119,6 +119,15 @@ version). Set tags on the device with:
 PushNotifications.setTags(mapOf("plan" to "pro", "trial" to null)) // null deletes
 ```
 
+### Journeys
+
+A journey in the portal set to "When an event happens" starts when the app
+reports that event:
+
+```kotlin
+PushNotifications.track("purchase") // 1 to 64 letters, digits, _ . : -
+```
+
 ### In-app messages
 
 Pop-ups and banners made in the portal (Push → In-app messages) or with the
@@ -152,7 +161,7 @@ HibiraInApp.trigger("checkout")
 - Views, clicks per button and dismissals show in the portal per message.
 
 #### 中文摘要
-`PushNotifications.setTags` 設定裝置 tag；SDK 會自動回報使用階段（最近活躍、次數、語言、版本）。`HibiraInApp.start` 後，App 內訊息會在開啟 App 或 `trigger("事件")` 時以原生彈窗、全螢幕或上下橫幅顯示，頻率記在裝置上，按鈕可開網頁、深層連結或設定 tag。
+`PushNotifications.setTags` 設定裝置 tag；`PushNotifications.track("purchase")` 回報事件，讓裝置進入設成「發生某個事件時」的旅程；SDK 會自動回報使用階段（最近活躍、次數、語言、版本）。`HibiraInApp.start` 後，App 內訊息會在開啟 App 或 `trigger("事件")` 時以原生彈窗、全螢幕或上下橫幅顯示，頻率記在裝置上，按鈕可開網頁、深層連結或設定 tag。
 
 ## Moving from the Beams Android SDK
 

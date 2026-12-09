@@ -267,6 +267,19 @@ public class PushNotifications {
     }
 
     /**
+     * Reports an event, such as "purchase", that can start a journey set to
+     * "When an event happens" in the Hibira portal.
+     * <pre>{@code PushNotifications.track("purchase");}</pre>
+     * @param name 1 to 64 letters, digits, _ . : or -
+     */
+    public static void track(String name) {
+        if (instance == null) {
+            throw new IllegalStateException("PushNotifications.start must have been called before");
+        }
+        instance.track(name);
+    }
+
+    /**
      * Stops the SDK by deleting all state (both locally and remotely).
      * Calling this will mean the device will cease to receive push notifications.
      *

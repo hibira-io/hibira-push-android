@@ -91,6 +91,23 @@ internal object Engage {
     report(context, instanceId, body)
   }
 
+  private val eventName = Regex("^[A-Za-z0-9_.:\\-]{1,64}$")
+
+  /** Whether name can name a journey event. */
+  fun validEventName(name: String) = eventName.matches(name)
+
+  /** The report body for a journey event. */
+  fun trackBody(device: String, name: String): JSONObject =
+    JSONObject().put("event", "track").put("name", name).put("deviceId", device)
+
+  /** Reports an event that can start a journey; false when not registered yet. */
+  fun track(context: Context, instanceId: String, name: String): Boolean {
+    require(validEventName(name)) { "Event names are 1 to 64 letters, digits, _ . : or -" }
+    val device = deviceId(context, instanceId) ?: return false
+    report(context, instanceId, trackBody(device, name))
+    return true
+  }
+
   fun report(context: Context, instanceId: String, body: JSONObject) {
     val url = "${endpoint(context)}/reporting_api/v2/instances/${enc(instanceId)}/events"
     Http.executor.execute {

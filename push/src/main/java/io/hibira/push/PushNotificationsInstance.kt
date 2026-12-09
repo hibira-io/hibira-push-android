@@ -228,6 +228,16 @@ class PushNotificationsInstance @JvmOverloads constructor(
     }
   }
 
+  /**
+   * Reports an event, such as "purchase", that can start a journey set to
+   * "When an event happens" on the Hibira dashboard. Names are 1 to 64
+   * letters, digits, _ . : or -. Does nothing until the device is
+   * registered; network errors are logged, not thrown.
+   */
+  fun track(name: String) {
+    io.hibira.push.engage.Engage.track(appContext, instanceId, name)
+  }
+
   private fun forceSubscribe(interest: String) {
     serverSyncHandler.sendMessage(ServerSyncHandler.subscribe(interest))
   }
