@@ -99,6 +99,7 @@ class PushNotificationsInstance @JvmOverloads constructor(
 ) {
   private val log = Logger.get(this::class)
 
+  private val appContext: Context = context.applicationContext ?: context
   private val sdkConfig = SDKConfiguration(context)
   private val deviceStateStore = InstanceDeviceStateStore.obtain(instanceId, context)
   private val oldSDKDeviceStateStore = OldSDKDeviceStateStore(context)
@@ -198,6 +199,8 @@ class PushNotificationsInstance @JvmOverloads constructor(
     }
 
     MessagingService.onRefreshToken = handleFcmToken
+    // Session reports for segments (last active, language, app version).
+    io.hibira.push.engage.Engage.install(appContext, instanceId)
 
     FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
       if (!task.isSuccessful) {
@@ -211,6 +214,18 @@ class PushNotificationsInstance @JvmOverloads constructor(
     }
 
     return this
+  }
+
+  /**
+   * Sets tags on this device for segments; a null value deletes the key.
+   * For example: <pre>{@code pushNotifications.setTags(mapOf("plan" to "pro"))}</pre>
+   * The device must be registered (after start).
+   */
+  @JvmOverloads
+  fun setTags(tags: Map<String, String?>, callback: PushCallback<Void, PushCallbackError> = NoopPushCallback()) {
+    io.hibira.push.engage.Engage.setTags(appContext, instanceId, tags) { err ->
+      if (err == null) callback.onSuccess() else callback.onFailure(PushCallbackError(err.message ?: "setTags failed", err))
+    }
   }
 
   private fun forceSubscribe(interest: String) {

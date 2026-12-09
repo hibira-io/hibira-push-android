@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ## [1.4.0] - Unreleased
 
 ### Added
+- Push: in-app messages (`HibiraInApp.start`, `trigger`, `stop`,
+  `resetFrequency`, `actionHandler`, `style`): native modal, full screen and
+  top or bottom banners made in the Hibira portal, with per-device frequency,
+  translations, dark mode and view, click and dismiss reports.
+- Push: `PushNotifications.setTags` and automatic session reports for segments.
 - The `chat-ui` module (`com.github.hibira-io.hibira-push-android:chat-ui`): a
   Jetpack Compose chat UI kit. `ConversationList` (previews, times, unread
   badges) and `ConversationView` (grouped bubbles, day separators, history
