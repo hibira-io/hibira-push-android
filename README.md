@@ -293,6 +293,53 @@ the server for each conversation's last message (`include=last_message`);
 
 `chat-ui` 模組是現成的 Jetpack Compose 聊天畫面：`ConversationList`（對話列表，含最後一則訊息預覽、時間、未讀數）與 `ConversationView`（訊息泡泡、日期分隔、往上捲載入更早訊息、已讀、輸入中、表情回應、圖片與檔案、長按選單可回應／複製／編輯／刪除／翻譯／檢舉）。`HibiraChatTheme` 可設定淺色／深色、7 種語言字串、使用者名稱與頭像。
 
+## Calls
+
+The `calls` module adds voice and video calls of up to 8 people to any Chat
+API conversation, on top of `chat` and WebRTC
+([webrtc-sdk/android](https://github.com/webrtc-sdk/android)). Hibira keeps
+track of who is in the call and runs the media servers, so you need no media
+server of your own. Turn calls on for the app first (Chat API settings in the
+portal, or `PUT /apps/{app_id}/chat/calls/settings` with an API token).
+
+```groovy
+dependencies {
+    implementation 'com.github.hibira-io.hibira-push-android:calls:1.4.0'
+}
+```
+
+Ask for `RECORD_AUDIO` (and `CAMERA` for video) at runtime before joining; the
+module's manifest declares them.
+
+```kotlin
+// Ring the other members and join (video publishes the front camera):
+val call = CallSession.start(context, chat, "trip-1", video = true)
+
+// Someone else's call: ringing holds it until it is answered or ends.
+val incoming = chat.incomingCalls().apply { start(lifecycleScope) }
+incoming.ringing.collect { c -> /* show answer / decline */ }
+// Answer:  CallSession.join(context, chat, c.conversationId, c.id)
+// Decline: incoming.decline()
+
+// In the call: show others' video in a SurfaceViewRenderer
+renderer.init(call.eglBase.eglBaseContext, null)
+call.remoteVideoTracks.collect { tracks -> tracks[userId]?.addSink(renderer) }  // audio plays by itself
+call.setMuted(true)
+call.setCamera(false)
+call.leave()                                      // the call ends when fewer than two are left
+```
+
+`ChatClient` also has the call routes on their own (`startCall`,
+`activeCall`, `joinCall`, `declineCall`, `leaveCall`, `callTracks`,
+`renegotiate`, `callState`, `callHeartbeat`) and `chat.call` events in
+`callEvents`, for use with another WebRTC library. Members get a push
+notification when a call rings while the app is closed. Each plan includes a
+number of call minutes a month, counted per participant.
+
+### 中文摘要
+
+`calls` 模組讓 Chat API 的對話直接通話（語音或視訊，最多 8 人），以 `chat` 模組和 WebRTC 為基礎。`CallSession.start` 發起並加入、`CallSession.join` 接聽、`chat.incomingCalls()` 告訴你有誰打來；`remoteVideoTracks` 是其他人的畫面，聲音會自動播放。媒體伺服器由 Hibira 負責，App 需先在 Chat API 設定開啟通話。每個方案每月含一定的通話分鐘數（以每位參與者計）。
+
 ## Building
 
 ```sh
