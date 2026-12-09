@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ## [1.4.0] - Unreleased
 
 ### Added
+- Live Chat module (`com.github.hibira-io.hibira-push-android:livechat`):
+  `HibiraLiveChat.open` shows a Hibira Live Chat workspace's chat full screen
+  (`LiveChatActivity`), with verified users, guest name and email, the screen
+  that opened it, topic, language and colour; file picker, links in the
+  browser, edge-to-edge insets; `addListener` for ready / close / message
+  events.
 - Waiting room module (`com.github.hibira-io.hibira-push-android:waitingroom`):
   `WaitingRoom` queues inside the app for a Hibira waiting room, follows the
   line live (edge socket, polling fallback), keeps the ticket in a
