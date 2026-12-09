@@ -136,10 +136,13 @@ class ChatClient @JvmOverloads constructor(
         })
     }
 
-    /** The user's conversations, latest activity first, each with its unread count. */
+    /**
+     * The user's conversations, latest activity first, each with its unread
+     * count; with [previews], each also has [Conversation.lastMessage].
+     */
     @JvmOverloads
-    suspend fun conversations(limit: Int? = null, before: String? = null): ConversationPage {
-        val d = call("GET", listOf("conversations"), query = mapOf("limit" to limit, "before" to before))
+    suspend fun conversations(limit: Int? = null, before: String? = null, previews: Boolean = false): ConversationPage {
+        val d = call("GET", listOf("conversations"), query = mapOf("limit" to limit, "before" to before, "include" to if (previews) "last_message" else null))
         return ConversationPage(d["conversations"].asList().map { Conversation.fromJson(it.asMap()) }, d.str("next") ?: "")
     }
 
@@ -262,9 +265,12 @@ class ChatClient @JvmOverloads constructor(
     @JvmOverloads
     fun conversationController(id: String, pageSize: Int = 50) = ConversationController(this, id, pageSize)
 
-    /** A live view of the user's conversations with unread counts. */
+    /**
+     * A live view of the user's conversations with unread counts, and with
+     * [previews] each one's last message.
+     */
     @JvmOverloads
-    fun conversationList(pageSize: Int = 30) = ConversationListController(this, pageSize)
+    fun conversationList(pageSize: Int = 30, previews: Boolean = false) = ConversationListController(this, pageSize, previews)
 
     companion object {
         const val DEFAULT_HOST = "api.hibira.io"

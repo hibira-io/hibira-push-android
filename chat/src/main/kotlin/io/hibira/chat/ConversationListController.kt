@@ -31,6 +31,7 @@ data class ConversationListState(
 class ConversationListController internal constructor(
     private val client: ChatClient,
     private val pageSize: Int,
+    private val previews: Boolean = false,
 ) {
     private val _state = MutableStateFlow(ConversationListState())
     val state: StateFlow<ConversationListState> = _state.asStateFlow()
@@ -56,7 +57,7 @@ class ConversationListController internal constructor(
     /** Loads the first page again. */
     suspend fun refresh() {
         try {
-            val page = client.conversations(limit = pageSize)
+            val page = client.conversations(limit = pageSize, previews = previews)
             next = page.next
             _state.update { it.copy(conversations = page.conversations, loading = false, hasMore = next.isNotEmpty(), error = null) }
         } catch (e: Exception) {
@@ -69,7 +70,7 @@ class ConversationListController internal constructor(
         if (next.isEmpty() || _state.value.loadingMore) return
         _state.update { it.copy(loadingMore = true) }
         try {
-            val page = client.conversations(limit = pageSize, before = next)
+            val page = client.conversations(limit = pageSize, before = next, previews = previews)
             next = page.next
             _state.update { st ->
                 val have = st.conversations.map { it.id }.toSet()
@@ -101,9 +102,15 @@ class ConversationListController internal constructor(
                         lastSeq = maxOf(c.lastSeq, e.message.seq),
                         updatedAt = e.message.createdAt ?: c.updatedAt,
                         unread = if (mine) 0 else (c.unread ?: 0) + if (counts) 1 else 0,
+                        lastMessage = if (previews && e.message.seq >= (c.lastMessage?.seq ?: 0)) e.message else c.lastMessage,
                     )
                     st.copy(conversations = listOf(moved) + st.conversations.filter { it.id != e.conversationId })
                 }
+            }
+            is ChatEvent.MessageUpdated -> if (previews) _state.update { st ->
+                st.copy(conversations = st.conversations.map { c ->
+                    if (c.id == e.conversationId && c.lastMessage?.seq == e.message.seq) c.copy(lastMessage = e.message) else c
+                })
             }
             is ChatEvent.Read -> if (e.userId == me) _state.update { st ->
                 st.copy(conversations = st.conversations.map { c ->
@@ -112,7 +119,7 @@ class ConversationListController internal constructor(
             }
             is ChatEvent.ConversationChanged -> _state.update { st ->
                 val old = st.conversations.firstOrNull { it.id == e.conversationId }
-                val updated = e.conversation.copy(unread = old?.unread ?: 0)
+                val updated = e.conversation.copy(unread = old?.unread ?: 0, lastMessage = old?.lastMessage)
                 if (old == null) st.copy(conversations = listOf(updated) + st.conversations)
                 else st.copy(conversations = st.conversations.map { if (it.id == e.conversationId) updated else it })
             }

@@ -26,6 +26,8 @@ data class Conversation(
     val updatedAt: String? = null,
     /** In conversation lists: the messages after the user's read_seq that are not system messages. */
     val unread: Long? = null,
+    /** In lists asked with previews: the newest message the user may see. */
+    val lastMessage: Message? = null,
     /** The whole object as the API sent it. */
     val raw: Map<String, Any?> = emptyMap(),
 ) {
@@ -42,6 +44,7 @@ data class Conversation(
             createdAt = m.str("created_at"),
             updatedAt = m.str("updated_at"),
             unread = m.long("unread"),
+            lastMessage = m["last_message"].asMap().takeIf { it.isNotEmpty() }?.let { Message.fromJson(it) },
             raw = m,
         )
     }

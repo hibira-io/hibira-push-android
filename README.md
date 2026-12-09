@@ -6,6 +6,8 @@ Two libraries in one repository:
   notification service of Hibira.
 - `chat`: conversations, message history and live chat events for the
   [Hibira Chat API](https://hibira.io/chat-api). See [Chat](#chat).
+- `chat-ui`: ready-made Jetpack Compose chat screens on top of `chat`. See
+  [Chat UI kit](#chat-ui-kit).
 
 ## Push
 
@@ -43,7 +45,7 @@ plugins {
 
 dependencies {
     implementation 'com.google.firebase:firebase-messaging:23.4.0'
-    implementation 'com.github.hibira-io:hibira-push-android:1.3.0'
+    implementation 'com.github.hibira-io:hibira-push-android:1.4.0'
 }
 ```
 
@@ -129,11 +131,11 @@ the user and receives the `chat.*` events on the user's channel.
 
 ```groovy
 dependencies {
-    implementation 'com.github.hibira-io.hibira-push-android:chat:1.3.0'
+    implementation 'com.github.hibira-io.hibira-push-android:chat:1.4.0'
 }
 ```
 
-(`com.github.hibira-io.hibira-push-android:push-android:1.3.0` is the push
+(`com.github.hibira-io.hibira-push-android:push-android:1.4.0` is the push
 library on its own.)
 
 ### Your server
@@ -235,6 +237,61 @@ registered under the same user ID.
 ### 中文摘要
 
 `chat` 模組是 Hibira Chat API 的 Android 用戶端：`ChatClient` 呼叫使用者路由（對話、訊息紀錄、傳送、編輯、刪除、表情回應、檢舉、已讀、輸入中、翻譯、使用者語言、附件上傳），`ChatSocket` 自己連線並以使用者身分登入，收 `chat.*` 即時事件，不需要其他 Pusher 函式庫。`conversationList()` 提供含未讀數的對話列表，`conversationController(id)` 提供單一對話的訊息、往前翻頁、輸入中與已讀狀態，斷線重連後會自動補齊。App 需要你的後端提供使用者 token（用 app secret 簽的 JWT）和使用者認證端點（`pusher.authenticateUser`）；建立對話、加成員仍由你的後端呼叫。
+
+## Chat UI kit
+
+`io.hibira.chat.ui` (module `chat-ui`) puts ready-made Jetpack Compose
+screens on top of the `chat` client, so an app gets a working chat with a
+few lines:
+
+- **`ConversationList`**: the user's conversations, latest first, with
+  avatar, title, last-message preview, time and unread badge; live, with
+  paging as the user scrolls.
+- **`ConversationView`**: one conversation: bubbles grouped by sender, day
+  separators, older messages as the user scrolls up, "Seen" under your last
+  read message, typing indicator, reaction chips, images and files (system
+  file picker built in), edited/deleted states, and a long-press menu to
+  react, copy, edit, delete, translate or report. The composer follows the
+  keyboard.
+- **`ChatComposer`**, **`TypingIndicator`**, **`ChatAvatar`** and the
+  formatting helpers on their own, for custom layouts.
+- **`HibiraChatTheme`**: `lightChatColors()` / `darkChatColors()` (follows
+  the system by default) or your own colours, built-in strings in English,
+  繁體中文, 简体中文, 日本語, 한국어, ไทย and Tiếng Việt, all replaceable.
+
+Using an AI coding assistant? Add the [Hibira MCP server](https://hibira.io/mcp-server)
+and ask: *"Add a chat screen with Hibira's Android chat UI kit, with a
+user-token endpoint on my server."*
+
+```groovy
+dependencies {
+    implementation 'com.github.hibira-io.hibira-push-android:chat-ui:1.4.0'
+}
+```
+
+```kotlin
+val chat = ChatClient(appId = "YOUR_APP_ID", token = { api.fetchChatToken() })
+ChatSocket(key = "YOUR_APP_KEY", client = chat, authenticator = ChatSocket.endpoint("https://api.example.com/pusher/user-auth")).connect()
+
+setContent {
+    HibiraChatTheme(displayName = { id -> users[id]?.name ?: id }, avatarUrl = { id -> users[id]?.photo }) {
+        var open by remember { mutableStateOf<String?>(null) }
+        val id = open
+        if (id == null) ConversationList(chat, onSelect = { open = it.id })
+        else ConversationView(chat, id, language = "zh-TW")
+    }
+}
+```
+
+Pass `colors = lightChatColors().copy(accent = Color(0xFFE5484D))` to
+restyle, `strings = ChatStrings.English.copy(placeholder = "Ask us anything")`
+to reword, `allowAttachments = false` to hide the file button. The list asks
+the server for each conversation's last message (`include=last_message`);
+`previews = false` skips it. Images load with Coil.
+
+### 中文摘要
+
+`chat-ui` 模組是現成的 Jetpack Compose 聊天畫面：`ConversationList`（對話列表，含最後一則訊息預覽、時間、未讀數）與 `ConversationView`（訊息泡泡、日期分隔、往上捲載入更早訊息、已讀、輸入中、表情回應、圖片與檔案、長按選單可回應／複製／編輯／刪除／翻譯／檢舉）。`HibiraChatTheme` 可設定淺色／深色、7 種語言字串、使用者名稱與頭像。
 
 ## Building
 
