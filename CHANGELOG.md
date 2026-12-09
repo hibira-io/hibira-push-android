@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ## [1.4.0] - Unreleased
 
 ### Added
+- Waiting room module (`com.github.hibira-io.hibira-push-android:waitingroom`):
+  `WaitingRoom` queues inside the app for a Hibira waiting room, follows the
+  line live (edge socket, polling fallback), keeps the ticket in a
+  `TicketStore`, and takes the pass on the app's turn. `interceptor()` /
+  `PassInterceptor` send it to your API as the room's cookie. Access codes
+  and signed invites (`code`) skip the line or open invite-only rooms.
 - The `chat-ui` module (`com.github.hibira-io.hibira-push-android:chat-ui`): a
   Jetpack Compose chat UI kit. `ConversationList` (previews, times, unread
   badges) and `ConversationView` (grouped bubbles, day separators, history
