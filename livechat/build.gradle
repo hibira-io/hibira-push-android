@@ -1,0 +1,72 @@
+plugins {
+    id 'com.android.library'
+    id 'org.jetbrains.kotlin.android'
+    id 'maven-publish'
+}
+
+def sdkVersion = '1.4.0'
+
+android {
+    namespace 'io.hibira.livechat'
+    compileSdk 34
+
+    defaultConfig {
+        minSdk 24
+        buildConfigField "String", "VERSION_NAME", "\"${sdkVersion}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    publishing {
+        singleVariant('release') {
+            withSourcesJar()
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.activity:activity-ktx:1.9.0'
+    implementation 'androidx.core:core-ktx:1.13.1'
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3'
+
+    testImplementation 'junit:junit:4.13.2'
+}
+
+afterEvaluate {
+    publishing {
+        publications {
+            release(MavenPublication) {
+                from components.release
+                groupId = 'io.hibira'
+                artifactId = 'livechat'
+                version = sdkVersion
+                pom {
+                    name = 'Hibira Live Chat for Android'
+                    description = 'Hibira Live Chat full screen inside your Android app: AI assistant, team inbox, photos and files'
+                    url = 'https://hibira.io/guides/live-chat-mobile'
+                    licenses {
+                        license {
+                            name = 'MIT'
+                            url = 'https://github.com/hibira-io/hibira-push-android/blob/main/LICENSE.md'
+                        }
+                    }
+                    scm {
+                        url = 'https://github.com/hibira-io/hibira-push-android'
+                        connection = 'scm:git:https://github.com/hibira-io/hibira-push-android.git'
+                    }
+                }
+            }
+        }
+    }
+}

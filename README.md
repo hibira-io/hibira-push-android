@@ -8,6 +8,8 @@ Two libraries in one repository:
   [Hibira Chat API](https://hibira.io/chat-api). See [Chat](#chat).
 - `chat-ui`: ready-made Jetpack Compose chat screens on top of `chat`. See
   [Chat UI kit](#chat-ui-kit).
+- `livechat`: your [Hibira Live Chat](https://hibira.io/live-chat) support
+  chat inside the app. See [Live Chat in your app](#live-chat-in-your-app).
 
 ## Push
 
@@ -445,6 +447,56 @@ an invite-only room ends in `Failed`. Pass `user` for one-place-per-customer
 rooms. With a `TicketStore`, the app keeps its place after a restart.
 
 中文摘要：`io.hibira.waitingroom` 讓 App 在呼叫受等候室保護的 API 前先在 App 內排隊，即時顯示順位，輪到時取得 pass，用 `room.interceptor()` 以 `hibira_wr_<room>` cookie 帶到你的 API。`code` 可帶存取碼或伺服器簽的邀請（直接入場或加入僅限受邀的隊伍），`TicketStore` 讓重開 App 後保留位置。
+
+## Live Chat in your app
+
+`livechat` shows your [Hibira Live Chat](https://hibira.io/live-chat)
+workspace's chat full screen inside the app: the same AI assistant, team inbox,
+business hours, help articles, photos and files, and look as the website widget.
+Conversations carry on between launches.
+
+1. In Live Chat › Mobile apps, add the app's package name (`com.example.shop`).
+   Each app counts as one site of your plan.
+2. Add the module (JitPack, as above):
+
+```groovy
+dependencies {
+    implementation 'com.github.hibira-io.hibira-push-android:livechat:1.4.0'
+}
+```
+
+3. Open it:
+
+```kotlin
+import io.hibira.livechat.HibiraLiveChat
+import io.hibira.livechat.LiveChatEvent
+import io.hibira.livechat.LiveChatOptions
+
+HibiraLiveChat.open(context, LiveChatOptions(workspace = "ws_...", screen = "orders"))
+
+// Optional: hear when the team writes or the visitor closes the chat.
+val stop = HibiraLiveChat.addListener { e ->
+    if (e is LiveChatEvent.Message) Log.d("chat", "${e.name}: ${e.text}")
+}
+```
+
+| Option | |
+| --- | --- |
+| `workspace` | The workspace ID (Live Chat › Widget). |
+| `appId` | The package name listed in Mobile apps; the app's own by default. |
+| `user` | `LiveChatUser(id, hash, name, email)` for a signed-in user. `hash` is HMAC-SHA256 of the ID with the workspace's identity secret, made on your server (Live Chat › Widget › Verified visitors). |
+| `name`, `email` | A guest's details, when the app knows them. |
+| `screen` | The screen that opened the chat; the team sees `app://<package>/<screen>`. |
+| `topic` | `"sales"` marks a new conversation as a sales inquiry. |
+| `language`, `color` | Override the device language and the workspace colour. |
+
+The chat closes on Back or its close button. Photos and files use the system
+picker; links in messages open in the browser.
+Guide: [hibira.io/guides/live-chat-mobile](https://hibira.io/guides/live-chat-mobile).
+
+### 中文摘要
+
+`livechat` 模組在 App 內以全螢幕顯示 Hibira Live Chat，AI 助理、客服收件匣、營業時間和外觀都跟網站小工具一樣，對話會延續到下次開啟。先在 Live Chat › Mobile apps 加入 App 的 package name（每個 App 算方案裡的一個網站），再呼叫 `HibiraLiveChat.open(context, LiveChatOptions(workspace = "ws_..."))`。已登入使用者可帶 `LiveChatUser`，hash 由你的伺服器產生。
 
 ## Building
 
