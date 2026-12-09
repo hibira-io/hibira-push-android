@@ -48,6 +48,9 @@ class ConversationControllerTest {
                     path.startsWith("/conversations/c/messages?last=") -> MockResponse().setBody(
                         """{"messages":[${msg(120, text = "edited")}, ${msg(121)}],"last_seq":121}"""
                     )
+                    path == "/conversations?limit=30&include=last_message" -> MockResponse().setBody(
+                        """{"conversations":[{"id":"c","members":[],"last_seq":120,"unread":1,"last_message":${msg(120)}}],"next":""}"""
+                    )
                     path == "/conversations/c/read" -> MockResponse().setBody("""{"read_seq":121}""")
                     path == "/conversations/c/messages" && request.method == "POST" -> MockResponse().setResponseCode(201).setBody(
                         """{"message":${msg(122, "ann", "hello")},"push":{"users":0}}"""
@@ -106,5 +109,22 @@ class ConversationControllerTest {
         client.handleEvent("chat.left", """{"conversation_id":"c"}""")
         until { c.state.value.closed }
         c.close()
+    }
+
+    @Test
+    fun listPreviewsStayLive() = runBlocking {
+        val list = client.conversationList(previews = true)
+        list.start()
+        until { list.state.value.conversations.isNotEmpty() }
+        assertEquals("m120", list.state.value.conversations[0].lastMessage?.text)
+        client.handleEvent("chat.message", """{"conversation_id":"c","message":${msg(121, text = "new")}}""")
+        until { list.state.value.conversations[0].lastMessage?.seq == 121L }
+        client.handleEvent("chat.message_updated", """{"conversation_id":"c","message":${msg(121, text = "fixed")}}""")
+        until { list.state.value.conversations[0].lastMessage?.text == "fixed" }
+        client.handleEvent("chat.conversation", """{"conversation":{"id":"c","name":"Renamed","members":[],"last_seq":121}}""")
+        until { list.state.value.conversations[0].name == "Renamed" }
+        assertEquals(121L, list.state.value.conversations[0].lastMessage?.seq)
+        assertTrue(synchronized(paths) { paths.contains("GET /conversations?limit=30&include=last_message") })
+        list.close()
     }
 }

@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - Unreleased
+
+### Added
+- The `chat-ui` module (`com.github.hibira-io.hibira-push-android:chat-ui`): a
+  Jetpack Compose chat UI kit. `ConversationList` (previews, times, unread
+  badges) and `ConversationView` (grouped bubbles, day separators, history
+  paging, Seen, typing, reactions, images and files, edit/delete/translate/
+  report from a long press), plus `ChatComposer`, `TypingIndicator`,
+  `ChatAvatar` and `HibiraChatTheme` (light/dark colours, strings in 7 languages).
+- `chat`: `conversations(previews = true)` and `conversationList(previews = true)`
+  return and keep live each conversation's `lastMessage` (needs the server's
+  `include=last_message`).
+
 ## [1.3.0] - 2026-11-24
 
 ### Changed
