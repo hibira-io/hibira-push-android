@@ -246,6 +246,40 @@ public class PushNotifications {
     }
 
     /**
+     * Sets tags on this device for segments in the Hibira portal; a null value deletes
+     * the key. For example:
+     * <pre>{@code PushNotifications.setTags(Map.of("plan", "pro"));}</pre>
+     * @param tags keys of up to 64 letters, digits, _, . or -, values up to 256 characters
+     */
+    public static void setTags(Map<String, String> tags) {
+        setTags(tags, new NoopPushCallback<Void, PushCallbackError>());
+    }
+
+    /**
+     * Sets tags on this device; see {@link #setTags(Map)}.
+     * @param callback called on the main thread when the server has the tags
+     */
+    public static void setTags(Map<String, String> tags, PushCallback<Void, PushCallbackError> callback) {
+        if (instance == null) {
+            throw new IllegalStateException("PushNotifications.start must have been called before");
+        }
+        instance.setTags(tags, callback);
+    }
+
+    /**
+     * Reports an event, such as "purchase", that can start a journey set to
+     * "When an event happens" in the Hibira portal.
+     * <pre>{@code PushNotifications.track("purchase");}</pre>
+     * @param name 1 to 64 letters, digits, _ . : or -
+     */
+    public static void track(String name) {
+        if (instance == null) {
+            throw new IllegalStateException("PushNotifications.start must have been called before");
+        }
+        instance.track(name);
+    }
+
+    /**
      * Stops the SDK by deleting all state (both locally and remotely).
      * Calling this will mean the device will cease to receive push notifications.
      *
