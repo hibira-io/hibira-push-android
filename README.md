@@ -108,6 +108,61 @@ PushNotifications.setEndpoint(applicationContext, "https://push.example.com")
 
 The value set in code wins over the manifest and is kept across launches.
 
+### Tags and sessions (segments)
+
+Segments in the Hibira portal target devices by tags and activity. After
+`start`, the SDK reports a session each time the app comes to the foreground
+after 30 minutes or more away (last active, session count, language, app
+version). Set tags on the device with:
+
+```kotlin
+PushNotifications.setTags(mapOf("plan" to "pro", "trial" to null)) // null deletes
+```
+
+### Journeys
+
+A journey in the portal set to "When an event happens" starts when the app
+reports that event:
+
+```kotlin
+PushNotifications.track("purchase") // 1 to 64 letters, digits, _ . : -
+```
+
+### In-app messages
+
+Pop-ups and banners made in the portal (Push → In-app messages) or with the
+API, shown inside your app. They don't need the notification permission.
+
+```kotlin
+class App : Application() {
+  override fun onCreate() {
+    super.onCreate()
+    PushNotifications.start(this, "YOUR_INSTANCE_ID")
+    HibiraInApp.start(this, "YOUR_INSTANCE_ID")
+  }
+}
+
+// Anywhere, for messages set to trigger("checkout"):
+HibiraInApp.trigger("checkout")
+```
+
+- Messages load at each session; those set to "When the app opens" show then.
+  One message per trigger, the highest priority that may show. How often
+  (once, every session, or N times with hours between) is kept on the device;
+  `HibiraInApp.resetFrequency(context)` forgets it.
+- Before the device is registered, only messages for every device show.
+- Buttons: web links and deep links open with `ACTION_VIEW`, tag buttons set a
+  tag. Set `HibiraInApp.actionHandler = InAppActionHandler { message, button -> ... true }`
+  to route a button yourself (return `true` to skip the default).
+- Look: native modal, full screen, or a top or bottom banner that leaves the
+  app usable; follows dark mode, or set
+  `HibiraInApp.style = InAppStyle(accentColor = 0xFFE11D48.toInt())`. The close
+  button has a TalkBack label and a tooltip.
+- Views, clicks per button and dismissals show in the portal per message.
+
+#### 中文摘要
+`PushNotifications.setTags` 設定裝置 tag；`PushNotifications.track("purchase")` 回報事件，讓裝置進入設成「發生某個事件時」的旅程；SDK 會自動回報使用階段（最近活躍、次數、語言、版本）。`HibiraInApp.start` 後，App 內訊息會在開啟 App 或 `trigger("事件")` 時以原生彈窗、全螢幕或上下橫幅顯示，頻率記在裝置上，按鈕可開網頁、深層連結或設定 tag。
+
 ## Moving from the Beams Android SDK
 
 | Before | After |

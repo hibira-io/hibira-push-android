@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ## [1.4.0] - Unreleased
 
 ### Added
+- Push: in-app messages (`HibiraInApp.start`, `trigger`, `stop`,
+  `resetFrequency`, `actionHandler`, `style`): native modal, full screen and
+  top or bottom banners made in the Hibira portal, with per-device frequency,
+  translations, dark mode and view, click and dismiss reports.
+- Push: `PushNotifications.setTags` and automatic session reports for segments.
+- Push: `PushNotifications.track(name)` reports an event that can start a journey.
 - Waiting room module (`com.github.hibira-io.hibira-push-android:waitingroom`):
   `WaitingRoom` queues inside the app for a Hibira waiting room, follows the
   line live (edge socket, polling fallback), keeps the ticket in a
