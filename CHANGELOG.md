@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ## [1.4.0] - Unreleased
 
 ### Added
+- Chat: quoted replies (`send(replyTo =)`, `Message.replyTo` as a `Quote`),
+  mentions (`mentions =`, push even to offline members), pins
+  (`pin` / `unpin` / `pins`, `ConversationController.pin(seq, on)`),
+  forwarding (`forward`, `Message.forwarded`) and link previews
+  (`Message.links`, `linkPreview = false` to skip).
+- Chat UI kit: quote in the bubble and a "Replying to" bar in the composer,
+  link preview cards, forwarded label, pinned bar, Reply / Forward / Pin /
+  Unpin in the long-press menu (`onForward`, `pins` on `ConversationView`),
+  `MessageSearch`, and 11 new strings in all 7 languages.
 - Live Chat module (`com.github.hibira-io.hibira-push-android:livechat`):
   `HibiraLiveChat.open` shows a Hibira Live Chat workspace's chat full screen
   (`LiveChatActivity`), with verified users, guest name and email, the screen

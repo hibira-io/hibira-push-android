@@ -75,7 +75,9 @@ import coil.compose.AsyncImage
 import io.hibira.chat.Attachment
 import io.hibira.chat.ChatClient
 import io.hibira.chat.Conversation
+import io.hibira.chat.LinkPreview
 import io.hibira.chat.Message
+import io.hibira.chat.Quote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -202,6 +204,8 @@ fun ChatComposer(
     editing: Message? = null,
     onCancelEdit: () -> Unit = {},
     enabled: Boolean = true,
+    replyTo: Message? = null,
+    onCancelReply: () -> Unit = {},
 ) {
     val ui = chatUi
     val c = ui.colors
@@ -217,6 +221,14 @@ fun ChatComposer(
             Row(Modifier.fillMaxWidth().background(c.surface).padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(s.editing, Modifier.weight(1f), color = c.mutedText, fontSize = 12.sp)
                 Text(s.cancel, Modifier.clickable { text = ""; onCancelEdit() }, color = c.accent, fontSize = 12.sp)
+            }
+        } else if (replyTo != null) {
+            Row(Modifier.fillMaxWidth().background(c.surface).padding(horizontal = 16.dp, vertical = 6.dp).testTag("chat-replying"), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(s.replyingTo.replace("{name}", replyTo.name ?: ui.displayName(replyTo.sender.orEmpty())), color = c.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(replyTo.text.ifEmpty { replyTo.attachments.firstOrNull()?.name.orEmpty() }, color = c.mutedText, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(s.cancel, Modifier.clickable { onCancelReply() }, color = c.accent, fontSize = 12.sp)
             }
         }
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.Bottom) {
@@ -279,6 +291,9 @@ private fun RoundButton(label: String, bg: Color, enabled: Boolean, onClick: () 
  * @param allowAttachments show the file button (the system file picker).
  * @param onOpenAttachment opens a tapped file (default: its link).
  * @param showNames senders' names above their messages (default: in groups of 3+).
+ * @param onForward offers Forward in the menu and gets the message; pick the
+ *   target and call [ChatClient.forward] (default: no Forward).
+ * @param pins offer Pin / Unpin and show the pinned bar at the top.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -292,6 +307,8 @@ fun ConversationView(
     allowAttachments: Boolean = true,
     onOpenAttachment: ((Attachment) -> Unit)? = null,
     showNames: Boolean? = null,
+    onForward: ((Message) -> Unit)? = null,
+    pins: Boolean = true,
 ) {
     val ui = chatUi
     val c = ui.colors
@@ -308,6 +325,17 @@ fun ConversationView(
     val uri = LocalUriHandler.current
     val me = client.userId
     var editing by remember { mutableStateOf<Message?>(null) }
+    var replyTo by remember { mutableStateOf<Message?>(null) }
+    var pinned by remember(conversationId) { mutableStateOf<List<Message>>(emptyList()) }
+    LaunchedEffect(conversationId, pins) { if (pins) runCatching { client.pins(conversationId) }.onSuccess { pinned = it } }
+    // Keep the pinned bar current with pins and unpins that arrive live.
+    LaunchedEffect(state.messages) {
+        if (!pins) return@LaunchedEffect
+        val bySeq = state.messages.associateBy { it.seq }
+        val kept = pinned.mapNotNull { p -> bySeq[p.seq]?.let { if (it.isPinned && !it.isDeleted) it else null } ?: p.takeIf { it.seq !in bySeq } }
+        val added = state.messages.filter { it.isPinned && !it.isDeleted && kept.none { k -> k.seq == it.seq } }
+        pinned = (added + kept).sortedByDescending { it.pinnedAt.orEmpty() }
+    }
     var notice by remember { mutableStateOf("") }
     val rows = remember(state.messages, s) { messageRows(state.messages, s) }
     val group = showNames ?: ((state.conversation?.members?.size ?: 0) > 2)
@@ -331,6 +359,16 @@ fun ConversationView(
     }
 
     Column(modifier.fillMaxSize().background(c.background).imePadding()) {
+        pinned.firstOrNull()?.let { p ->
+            Row(Modifier.fillMaxWidth().background(c.surface).padding(horizontal = 16.dp, vertical = 8.dp).testTag("chat-pinned"), verticalAlignment = Alignment.CenterVertically) {
+                Text("📌", Modifier.padding(end = 8.dp), fontSize = 14.sp)
+                Column(Modifier.weight(1f)) {
+                    Text(if (pinned.size > 1) "${s.pinned} · ${pinned.size}" else s.pinned, color = c.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(p.textIn(language).ifEmpty { p.attachments.firstOrNull()?.name.orEmpty() }, color = c.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            HorizontalDivider(color = c.border, thickness = 0.5.dp)
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 state.loading && state.messages.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = c.accent)
@@ -354,8 +392,11 @@ fun ConversationView(
                                 onReact = { e -> scope.launch { runCatching { controller.toggleReaction(row.message.seq, e) } } },
                                 actions = buildList {
                                     val m = row.message
+                                    if (!state.closed) add(s.reply to { editing = null; replyTo = m })
                                     if (m.text.isNotEmpty()) add(s.copy to { clipboard.setText(AnnotatedString(m.textIn(language))) })
-                                    if (m.sender == me) add(s.edit to { editing = m })
+                                    if (onForward != null) add(s.forward to { onForward(m) })
+                                    if (pins) add((if (m.isPinned) s.unpin else s.pin) to { scope.launch { runCatching { controller.pin(m.seq, !m.isPinned) } }; Unit })
+                                    if (m.sender == me && m.forwarded == null) add(s.edit to { replyTo = null; editing = m })
                                     if (language != null && m.language != language && m.translations[language] == null) {
                                         add(s.translate to { scope.launch { runCatching { controller.translate(m.seq, language) } }; Unit })
                                     }
@@ -382,13 +423,16 @@ fun ConversationView(
                         controller.edit(e.seq, text)
                         editing = null
                     } else {
-                        controller.send(text)
+                        controller.send(text, replyTo = replyTo?.seq)
+                        replyTo = null
                     }
                 },
                 onTyping = controller::typing,
                 onAttach = if (allowAttachments) ({ picker.launch("*/*") }) else null,
                 editing = editing,
                 onCancelEdit = { editing = null },
+                replyTo = replyTo,
+                onCancelReply = { replyTo = null },
             )
         }
     }
@@ -433,6 +477,10 @@ private fun MessageBubble(
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                         .testTag("message-${m.seq}"),
                 ) {
+                    if (!deleted) m.forwarded?.let { f ->
+                        Text("↪ " + s.forwardedFrom.replace("{name}", f.name ?: ui.displayName(f.sender.orEmpty())), Modifier.padding(bottom = 2.dp), color = if (mine) Color.White.copy(alpha = 0.75f) else c.mutedText, fontSize = 12.sp, fontStyle = FontStyle.Italic)
+                    }
+                    if (!deleted) m.replyTo?.let { QuoteBlock(it, mine) }
                     m.attachments.forEach { a ->
                         if (a.contentType.startsWith("image/") && a.url != null) {
                             AsyncImage(a.url, a.name, Modifier.size(220.dp, 160.dp).clip(RoundedCornerShape(12.dp)).clickable { open(a) }.padding(bottom = 4.dp), contentScale = ContentScale.Crop)
@@ -442,9 +490,10 @@ private fun MessageBubble(
                     }
                     val text = if (deleted) s.deleted else m.textIn(language)
                     if (text.isNotEmpty()) Text(text, color = if (deleted) c.mutedText else fg, fontSize = c.fontSize, fontStyle = if (deleted) FontStyle.Italic else FontStyle.Normal)
+                    if (!deleted) m.links.firstOrNull()?.let { LinkCard(it, mine) }
                     val translated = !deleted && language != null && m.translations[language] != null && m.language != language
                     Text(
-                        listOfNotNull(if (translated) s.translate else null, if (m.isEdited && !deleted) s.edited else null, clockTime(m.createdAt)).joinToString(" · "),
+                        listOfNotNull(if (m.isPinned && !deleted) "📌" else null, if (translated) s.translate else null, if (m.isEdited && !deleted) s.edited else null, clockTime(m.createdAt)).joinToString(" · "),
                         Modifier.align(Alignment.End).padding(top = 2.dp), color = if (mine && !deleted) Color.White.copy(alpha = 0.75f) else c.mutedText, fontSize = 11.sp,
                     )
                 }
@@ -475,6 +524,94 @@ private fun MessageBubble(
                 }
             }
             if (seen) Text(s.seen, Modifier.padding(top = 2.dp), color = c.mutedText, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun QuoteBlock(q: Quote, mine: Boolean) {
+    val ui = chatUi
+    val c = ui.colors
+    val s = ui.strings
+    val line = if (mine) Color.White.copy(alpha = 0.6f) else c.accent
+    val fg = if (mine) c.ownBubbleText else c.otherBubbleText
+    Row(Modifier.padding(bottom = 4.dp).clip(RoundedCornerShape(8.dp)).background(if (mine) Color.White.copy(alpha = 0.15f) else c.surface).testTag("quote-${q.seq}")) {
+        Box(Modifier.width(3.dp).heightIn(min = 36.dp).background(line))
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+            if (q.deleted) {
+                Text(s.quoteDeleted, color = fg.copy(alpha = 0.7f), fontSize = 12.sp, fontStyle = FontStyle.Italic)
+            } else {
+                Text(q.name ?: ui.displayName(q.sender.orEmpty()), color = if (mine) fg else c.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(q.text.ifEmpty { q.attachment?.let { "📎 $it" }.orEmpty() }, color = fg.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinkCard(l: LinkPreview, mine: Boolean) {
+    val c = chatUi.colors
+    val uri = LocalUriHandler.current
+    val fg = if (mine) c.ownBubbleText else c.otherBubbleText
+    Column(
+        Modifier.padding(top = 6.dp).widthIn(max = 260.dp).clip(RoundedCornerShape(10.dp)).background(if (mine) Color.White.copy(alpha = 0.15f) else c.surface)
+            .clickable { runCatching { uri.openUri(l.url) } }.testTag("link-card"),
+    ) {
+        if (l.image != null) AsyncImage(l.image, null, Modifier.fillMaxWidth().heightIn(max = 130.dp), contentScale = ContentScale.Crop)
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+            l.site?.let { Text(it, color = fg.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1) }
+            Text(l.title ?: l.url, color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            l.description?.let { Text(it, color = fg.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        }
+    }
+}
+
+/**
+ * Searches one conversation's messages (whole words, as the server matches
+ * them). [onSelect] gets the tapped result, e.g. to scroll to it.
+ */
+@Composable
+fun MessageSearch(client: ChatClient, conversationId: String, modifier: Modifier = Modifier, onSelect: (Message) -> Unit = {}) {
+    val ui = chatUi
+    val c = ui.colors
+    val s = ui.strings
+    var q by remember { mutableStateOf("") }
+    var hits by remember { mutableStateOf<List<Message>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val run: () -> Unit = {
+        val v = q.trim()
+        if (v.isEmpty()) hits = null else {
+            busy = true
+            scope.launch {
+                hits = runCatching { client.search(conversationId, v).messages }.getOrDefault(emptyList())
+                busy = false
+            }
+        }
+    }
+    Column(modifier.fillMaxSize().background(c.background)) {
+        BasicTextField(
+            value = q, onValueChange = { q = it }, singleLine = true,
+            textStyle = TextStyle(color = c.text, fontSize = c.fontSize), cursorBrush = SolidColor(c.accent),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { run() }),
+            modifier = Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)
+                .padding(horizontal = 14.dp, vertical = 10.dp).semantics { contentDescription = s.search }.testTag("chat-search"),
+            decorationBox = { inner -> if (q.isEmpty()) Text(s.searchPlaceholder, color = c.mutedText, fontSize = c.fontSize); inner() },
+        )
+        if (busy) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally), color = c.accent)
+        if (hits?.isEmpty() == true) Text(s.noResults, Modifier.fillMaxWidth().padding(16.dp), color = c.mutedText, textAlign = TextAlign.Center)
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(hits.orEmpty(), key = { it.seq }) { m ->
+                Column(Modifier.fillMaxWidth().clickable { onSelect(m) }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("search-${m.seq}")) {
+                    Row {
+                        Text(m.name ?: ui.displayName(m.sender.orEmpty()), Modifier.weight(1f), color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(clockTime(m.createdAt), color = c.mutedText, fontSize = 12.sp)
+                    }
+                    Text(m.text, color = c.mutedText, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                HorizontalDivider(color = c.border, thickness = 0.5.dp)
+            }
         }
     }
 }

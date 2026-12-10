@@ -133,9 +133,15 @@ class ConversationController internal constructor(
 
     /** Sends a message and adds the stored copy. */
     @JvmOverloads
-    suspend fun send(text: String, metadata: Map<String, Any?>? = null, attachments: List<Attachment> = emptyList()): Message {
+    suspend fun send(
+        text: String,
+        metadata: Map<String, Any?>? = null,
+        attachments: List<Attachment> = emptyList(),
+        replyTo: Long? = null,
+        mentions: List<String>? = null,
+    ): Message {
         stopTyping()
-        val sent = client.send(conversationId, text, metadata, attachments).message
+        val sent = client.send(conversationId, text, metadata, attachments, replyTo = replyTo, mentions = mentions).message
         _state.update { it.copy(messages = merge(it.messages, listOf(sent))) }
         return sent
     }
@@ -143,6 +149,10 @@ class ConversationController internal constructor(
     suspend fun edit(seq: Long, text: String): Message = apply(client.edit(conversationId, seq, text))
     suspend fun delete(seq: Long): Message = apply(client.delete(conversationId, seq))
     suspend fun react(seq: Long, emoji: String): Message = apply(client.react(conversationId, seq, emoji))
+    /** Pins ([on]) or unpins a message for everyone. */
+    @JvmOverloads
+    suspend fun pin(seq: Long, on: Boolean = true): Message =
+        apply(if (on) client.pin(conversationId, seq) else client.unpin(conversationId, seq))
     suspend fun unreact(seq: Long, emoji: String): Message = apply(client.unreact(conversationId, seq, emoji))
 
     /** Translates message [seq] into [language] on request. */

@@ -118,4 +118,39 @@ class ChatClientTest {
         assertEquals("hi", m.textFor("ko"))
         assertEquals("/apps/app-1/chat/me/conversations/c/messages/3/translations", server.takeRequest().path)
     }
+
+    @Test
+    fun repliesPinsAndForwards() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(201).setBody(
+            """{"message":{"id":"m5","seq":5,"sender":"ann","text":"see https://x.io","mentions":["bob"],"reply_to":{"seq":2,"sender":"bob","name":"Bob","text":"hey","deleted":false},"links":[{"url":"https://x.io","title":"X","site":"x.io"}],"created_at":"t"}}"""
+        ))
+        val sent = client.send("c", "see https://x.io", replyTo = 2, mentions = listOf("bob"), linkPreview = false).message
+        assertEquals(2L, sent.replyTo!!.seq)
+        assertEquals("Bob", sent.replyTo!!.name)
+        assertEquals(listOf("bob"), sent.mentions)
+        assertEquals("X", sent.links.single().title)
+        val body = JsonValues.parse(server.takeRequest().body.readUtf8()).asMap()
+        assertEquals(2L, body["reply_to"])
+        assertEquals(listOf("bob"), body["mentions"])
+        assertEquals(false, body["link_preview"])
+
+        server.enqueue(MockResponse().setBody("""{"message":{"id":"m2","seq":2,"text":"hey","pinned_at":"t2","pinned_by":"ann"}}"""))
+        assertTrue(client.pin("c", 2).isPinned)
+        val pinReq = server.takeRequest()
+        assertEquals("POST", pinReq.method)
+        assertEquals("/apps/app-1/chat/me/conversations/c/messages/2/pin", pinReq.path)
+
+        server.enqueue(MockResponse().setBody("""{"messages":[{"id":"m2","seq":2,"text":"hey","pinned_at":"t2"}]}"""))
+        assertEquals(2L, client.pins("c").single().seq)
+        assertEquals("/apps/app-1/chat/me/conversations/c/pins", server.takeRequest().path)
+
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"message":{"id":"f1","seq":1,"text":"hey","forwarded":{"sender":"bob","name":"Bob"}}}"""))
+        val fwd = client.forward("d", "c", 2).message
+        assertEquals("Bob", fwd.forwarded!!.name)
+        val fr = server.takeRequest()
+        assertEquals("/apps/app-1/chat/me/conversations/d/messages", fr.path)
+        val fb = JsonValues.parse(fr.body.readUtf8()).asMap()["forward"].asMap()
+        assertEquals("c", fb["conversation"])
+        assertEquals(2L, fb["seq"])
+    }
 }
