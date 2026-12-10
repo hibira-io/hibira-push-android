@@ -47,7 +47,7 @@ plugins {
 
 dependencies {
     implementation 'com.google.firebase:firebase-messaging:23.4.0'
-    implementation 'com.github.hibira-io:hibira-push-android:1.4.0'
+    implementation 'com.github.hibira-io:hibira-push-android:1.5.0'
 }
 ```
 
@@ -188,11 +188,11 @@ the user and receives the `chat.*` events on the user's channel.
 
 ```groovy
 dependencies {
-    implementation 'com.github.hibira-io.hibira-push-android:chat:1.4.0'
+    implementation 'com.github.hibira-io.hibira-push-android:chat:1.5.0'
 }
 ```
 
-(`com.github.hibira-io.hibira-push-android:push-android:1.4.0` is the push
+(`com.github.hibira-io.hibira-push-android:push-android:1.5.0` is the push
 library on its own.)
 
 ### Your server
@@ -334,7 +334,7 @@ user-token endpoint on my server."*
 
 ```groovy
 dependencies {
-    implementation 'com.github.hibira-io.hibira-push-android:chat-ui:1.4.0'
+    implementation 'com.github.hibira-io.hibira-push-android:chat-ui:1.5.0'
 }
 ```
 
@@ -376,7 +376,7 @@ portal, or `PUT /apps/{app_id}/chat/calls/settings` with an API token).
 
 ```groovy
 dependencies {
-    implementation 'com.github.hibira-io.hibira-push-android:calls:1.4.0'
+    implementation 'com.github.hibira-io.hibira-push-android:calls:1.5.0'
 }
 ```
 
@@ -423,7 +423,7 @@ framework middlewares) lets the app through. Plain Kotlin, API 24 up.
 
 ```groovy
 dependencies {
-    implementation 'com.github.hibira-io.hibira-push-android:waitingroom:1.4.0'
+    implementation 'com.github.hibira-io.hibira-push-android:waitingroom:1.5.0'
 }
 ```
 
@@ -476,7 +476,7 @@ Conversations carry on between launches.
 
 ```groovy
 dependencies {
-    implementation 'com.github.hibira-io.hibira-push-android:livechat:1.4.0'
+    implementation 'com.github.hibira-io.hibira-push-android:livechat:1.5.0'
 }
 ```
 
