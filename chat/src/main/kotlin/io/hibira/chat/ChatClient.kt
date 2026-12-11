@@ -184,6 +184,9 @@ class ChatClient @JvmOverloads constructor(
         attachments: List<Attachment> = emptyList(),
         name: String? = null,
         visibleTo: List<String>? = null,
+        replyTo: Long? = null,
+        mentions: List<String>? = null,
+        linkPreview: Boolean = true,
     ): SendResult {
         val body = buildMap<String, Any?> {
             put("text", text)
@@ -191,6 +194,9 @@ class ChatClient @JvmOverloads constructor(
             if (attachments.isNotEmpty()) put("attachments", attachments.map { it.toJson() })
             if (name != null) put("name", name)
             if (visibleTo != null) put("visible_to", visibleTo)
+            if (replyTo != null) put("reply_to", replyTo)
+            if (!mentions.isNullOrEmpty()) put("mentions", mentions)
+            if (!linkPreview) put("link_preview", false)
         }
         val d = call("POST", conv(id) + "messages", body)
         val push = d["push"].asMap()
@@ -210,6 +216,24 @@ class ChatClient @JvmOverloads constructor(
     /** Deletes the user's own message; it keeps its place with [Message.deletedAt] set. */
     suspend fun delete(id: String, seq: Long): Message =
         Message.fromJson(call("DELETE", conv(id) + listOf("messages", "$seq"))["message"].asMap())
+
+    /** Pins a message for everyone (at most 50 per conversation). */
+    suspend fun pin(id: String, seq: Long): Message =
+        Message.fromJson(call("POST", conv(id) + listOf("messages", "$seq", "pin"), emptyMap<String, Any?>())["message"].asMap())
+
+    suspend fun unpin(id: String, seq: Long): Message =
+        Message.fromJson(call("DELETE", conv(id) + listOf("messages", "$seq", "pin"))["message"].asMap())
+
+    /** The conversation's pinned messages, newest pin first. */
+    suspend fun pins(id: String): List<Message> =
+        call("GET", conv(id) + "pins")["messages"].asList().map { Message.fromJson(it.asMap()) }
+
+    /** Sends into [id] a copy (text and files) of message [seq] of conversation [from], which the user is in. */
+    suspend fun forward(id: String, from: String, seq: Long): SendResult {
+        val d = call("POST", conv(id) + "messages", mapOf("forward" to mapOf("conversation" to from, "seq" to seq)))
+        val push = d["push"].asMap()
+        return SendResult(Message.fromJson(d["message"].asMap()), push.long("users")?.toInt(), push.str("error"))
+    }
 
     suspend fun react(id: String, seq: Long, emoji: String): Message =
         Message.fromJson(call("POST", conv(id) + listOf("messages", "$seq", "reactions"), mapOf("emoji" to emoji))["message"].asMap())

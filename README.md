@@ -47,7 +47,7 @@ plugins {
 
 dependencies {
     implementation 'com.google.firebase:firebase-messaging:23.4.0'
-    implementation 'com.github.hibira-io:hibira-push-android:1.4.0'
+    implementation 'com.github.hibira-io:hibira-push-android:1.5.0'
 }
 ```
 
@@ -188,11 +188,11 @@ the user and receives the `chat.*` events on the user's channel.
 
 ```groovy
 dependencies {
-    implementation 'com.github.hibira-io.hibira-push-android:chat:1.4.0'
+    implementation 'com.github.hibira-io.hibira-push-android:chat:1.5.0'
 }
 ```
 
-(`com.github.hibira-io.hibira-push-android:push-android:1.4.0` is the push
+(`com.github.hibira-io.hibira-push-android:push-android:1.5.0` is the push
 library on its own.)
 
 ### Your server
@@ -270,6 +270,16 @@ show up. Without a socket it still works, from what it loads.
 the returned `Attachment` in a message). Errors are `ChatException` with
 the HTTP status.
 
+**Replies, mentions, pins, forwards and link previews.**
+`room.send(text, replyTo = 12, mentions = listOf("bob"))` quotes message 12
+(`message.replyTo` is a `Quote` that follows later edits and deletes) and
+notifies Bob even when he only gets push. `room.pin(seq)` /
+`room.pin(seq, on = false)` pin for everyone (50 per conversation,
+`chat.pins(id)` lists them), `chat.forward(target, from, seq)` copies a
+message and its files into another conversation (`message.forwarded` names
+the original sender), and the server adds a preview of the first link to
+`message.links` (`send(..., linkPreview = false)` on `ChatClient` skips it).
+
 **Translations.** Set the user's language once (`chat.setLanguage("ja")`)
 and messages from others arrive translated a moment later
 (`chat.message_updated`). `message.textFor("ja")` gives the translation
@@ -293,7 +303,7 @@ registered under the same user ID.
 
 ### 中文摘要
 
-`chat` 模組是 Hibira Chat API 的 Android 用戶端：`ChatClient` 呼叫使用者路由（對話、訊息紀錄、傳送、編輯、刪除、表情回應、檢舉、已讀、輸入中、翻譯、使用者語言、附件上傳），`ChatSocket` 自己連線並以使用者身分登入，收 `chat.*` 即時事件，不需要其他 Pusher 函式庫。`conversationList()` 提供含未讀數的對話列表，`conversationController(id)` 提供單一對話的訊息、往前翻頁、輸入中與已讀狀態，斷線重連後會自動補齊。App 需要你的後端提供使用者 token（用 app secret 簽的 JWT）和使用者認證端點（`pusher.authenticateUser`）；建立對話、加成員仍由你的後端呼叫。
+`chat` 模組是 Hibira Chat API 的 Android 用戶端：`ChatClient` 呼叫使用者路由（對話、訊息紀錄、傳送、引用回覆、@提及、編輯、刪除、釘選、轉傳、連結預覽、表情回應、檢舉、已讀、輸入中、翻譯、使用者語言、附件上傳），`ChatSocket` 自己連線並以使用者身分登入，收 `chat.*` 即時事件，不需要其他 Pusher 函式庫。`conversationList()` 提供含未讀數的對話列表，`conversationController(id)` 提供單一對話的訊息、往前翻頁、輸入中與已讀狀態，斷線重連後會自動補齊。App 需要你的後端提供使用者 token（用 app secret 簽的 JWT）和使用者認證端點（`pusher.authenticateUser`）；建立對話、加成員仍由你的後端呼叫。
 
 ## Chat UI kit
 
@@ -307,9 +317,11 @@ few lines:
 - **`ConversationView`**: one conversation: bubbles grouped by sender, day
   separators, older messages as the user scrolls up, "Seen" under your last
   read message, typing indicator, reaction chips, images and files (system
-  file picker built in), edited/deleted states, and a long-press menu to
-  react, copy, edit, delete, translate or report. The composer follows the
-  keyboard.
+  file picker built in), edited/deleted states, quoted replies, link
+  preview cards, forwarded labels, a pinned bar at the top, and a
+  long-press menu to react, reply, copy, forward, pin, edit, delete,
+  translate or report. The composer follows the keyboard.
+- **`MessageSearch`**: searches one conversation; `onSelect` gets the hit.
 - **`ChatComposer`**, **`TypingIndicator`**, **`ChatAvatar`** and the
   formatting helpers on their own, for custom layouts.
 - **`HibiraChatTheme`**: `lightChatColors()` / `darkChatColors()` (follows
@@ -322,7 +334,7 @@ user-token endpoint on my server."*
 
 ```groovy
 dependencies {
-    implementation 'com.github.hibira-io.hibira-push-android:chat-ui:1.4.0'
+    implementation 'com.github.hibira-io.hibira-push-android:chat-ui:1.5.0'
 }
 ```
 
@@ -344,11 +356,14 @@ Pass `colors = lightChatColors().copy(accent = Color(0xFFE5484D))` to
 restyle, `strings = ChatStrings.English.copy(placeholder = "Ask us anything")`
 to reword, `allowAttachments = false` to hide the file button. The list asks
 the server for each conversation's last message (`include=last_message`);
-`previews = false` skips it. Images load with Coil.
+`previews = false` skips it. Forward shows in the menu when you pass
+`onForward = { message -> pickTarget(message) }` (then call
+`chat.forward(target, id, message.seq)`); `pins = false` hides Pin and the
+pinned bar. Images load with Coil.
 
 ### 中文摘要
 
-`chat-ui` 模組是現成的 Jetpack Compose 聊天畫面：`ConversationList`（對話列表，含最後一則訊息預覽、時間、未讀數）與 `ConversationView`（訊息泡泡、日期分隔、往上捲載入更早訊息、已讀、輸入中、表情回應、圖片與檔案、長按選單可回應／複製／編輯／刪除／翻譯／檢舉）。`HibiraChatTheme` 可設定淺色／深色、7 種語言字串、使用者名稱與頭像。
+`chat-ui` 模組是現成的 Jetpack Compose 聊天畫面：`ConversationList`（對話列表，含最後一則訊息預覽、時間、未讀數）與 `ConversationView`（訊息泡泡、日期分隔、往上捲載入更早訊息、已讀、輸入中、表情回應、圖片與檔案、引用回覆、連結預覽卡、轉傳標示、頂部釘選列，長按選單可回應／回覆／複製／轉傳／釘選／編輯／刪除／翻譯／檢舉），另有 `MessageSearch` 搜尋單一對話。`HibiraChatTheme` 可設定淺色／深色、7 種語言字串、使用者名稱與頭像。
 
 ## Calls
 
@@ -361,7 +376,7 @@ portal, or `PUT /apps/{app_id}/chat/calls/settings` with an API token).
 
 ```groovy
 dependencies {
-    implementation 'com.github.hibira-io.hibira-push-android:calls:1.4.0'
+    implementation 'com.github.hibira-io.hibira-push-android:calls:1.5.0'
 }
 ```
 
@@ -408,7 +423,7 @@ framework middlewares) lets the app through. Plain Kotlin, API 24 up.
 
 ```groovy
 dependencies {
-    implementation 'com.github.hibira-io.hibira-push-android:waitingroom:1.4.0'
+    implementation 'com.github.hibira-io.hibira-push-android:waitingroom:1.5.0'
 }
 ```
 
@@ -461,7 +476,7 @@ Conversations carry on between launches.
 
 ```groovy
 dependencies {
-    implementation 'com.github.hibira-io.hibira-push-android:livechat:1.4.0'
+    implementation 'com.github.hibira-io.hibira-push-android:livechat:1.5.0'
 }
 ```
 

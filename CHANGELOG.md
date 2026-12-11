@@ -4,7 +4,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
-## [1.4.0] - Unreleased
+## [1.5.0] - Unreleased
+
+### Added
+- Chat: quoted replies (`send(replyTo =)`, `Message.replyTo` as a `Quote`),
+  mentions (`mentions =`, push even to offline members), pins
+  (`pin` / `unpin` / `pins`, `ConversationController.pin(seq, on)`),
+  forwarding (`forward`, `Message.forwarded`) and link previews
+  (`Message.links`, `linkPreview = false` to skip).
+- Chat UI kit: quote in the bubble and a "Replying to" bar in the composer,
+  link preview cards, forwarded label, pinned bar, Reply / Forward / Pin /
+  Unpin in the long-press menu (`onForward`, `pins` on `ConversationView`),
+  `MessageSearch`, and 11 new strings in all 7 languages.
+
+## [1.4.0] - 2026-12-10
 
 ### Added
 - Live Chat module (`com.github.hibira-io.hibira-push-android:livechat`):

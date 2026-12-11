@@ -94,6 +94,17 @@ data class Message(
     val language: String? = null,
     /** [text] translated, by BCP 47 language tag. */
     val translations: Map<String, String> = emptyMap(),
+    /** The message this one quotes, as that message is now. */
+    val replyTo: Quote? = null,
+    /** Members the message mentions. */
+    val mentions: List<String> = emptyList(),
+    /** Set while the message is pinned. */
+    val pinnedAt: String? = null,
+    val pinnedBy: String? = null,
+    /** Set on a forwarded copy: who wrote the original. */
+    val forwarded: Forwarded? = null,
+    /** A preview of the first link in [text]. */
+    val links: List<LinkPreview> = emptyList(),
     val raw: Map<String, Any?> = emptyMap(),
 ) {
     /** The text to show a reader of [lang]: its translation when there is one, else [text]. */
@@ -102,6 +113,7 @@ data class Message(
     val isSystem get() = kind == "system"
     val isDeleted get() = deletedAt != null
     val isEdited get() = editedAt != null
+    val isPinned get() = pinnedAt != null
 
     companion object {
         fun fromJson(m: Map<String, Any?>) = Message(
@@ -120,7 +132,62 @@ data class Message(
             visibleTo = m["visible_to"].asList().map { it.toString() },
             language = m.str("language")?.takeIf { it.isNotEmpty() },
             translations = m["translations"].asMap().mapValues { (_, v) -> v.toString() },
+            replyTo = m["reply_to"].asMap().takeIf { it.isNotEmpty() }?.let { Quote.fromJson(it) },
+            mentions = m["mentions"].asList().map { it.toString() },
+            pinnedAt = m.str("pinned_at")?.takeIf { it.isNotEmpty() },
+            pinnedBy = m.str("pinned_by")?.takeIf { it.isNotEmpty() },
+            forwarded = m["forwarded"].asMap().takeIf { it.isNotEmpty() }?.let { Forwarded(it.str("sender"), it.str("name")) },
+            links = m["links"].asList().map { LinkPreview.fromJson(it.asMap()) },
             raw = m,
+        )
+    }
+}
+
+/** The quoted message of a reply: [text] is its first 200 characters. */
+data class Quote(
+    val seq: Long,
+    val id: String? = null,
+    val sender: String? = null,
+    val name: String? = null,
+    val text: String = "",
+    /** The first file's name, when the quoted message had files. */
+    val attachment: String? = null,
+    val contentType: String? = null,
+    /** The quoted message was deleted. */
+    val deleted: Boolean = false,
+) {
+    companion object {
+        fun fromJson(m: Map<String, Any?>) = Quote(
+            seq = m.long("seq") ?: 0,
+            id = m.str("id"),
+            sender = m.str("sender")?.takeIf { it.isNotEmpty() },
+            name = m.str("name")?.takeIf { it.isNotEmpty() },
+            text = m.str("text") ?: "",
+            attachment = m.str("attachment")?.takeIf { it.isNotEmpty() },
+            contentType = m.str("content_type"),
+            deleted = m["deleted"] == true,
+        )
+    }
+}
+
+/** Who wrote the original of a forwarded message. */
+data class Forwarded(val sender: String?, val name: String?)
+
+/** A preview of a link, read by the server. [image] is https. */
+data class LinkPreview(
+    val url: String,
+    val title: String? = null,
+    val description: String? = null,
+    val image: String? = null,
+    val site: String? = null,
+) {
+    companion object {
+        fun fromJson(m: Map<String, Any?>) = LinkPreview(
+            url = m.str("url") ?: "",
+            title = m.str("title")?.takeIf { it.isNotEmpty() },
+            description = m.str("description")?.takeIf { it.isNotEmpty() },
+            image = m.str("image")?.takeIf { it.isNotEmpty() },
+            site = m.str("site")?.takeIf { it.isNotEmpty() },
         )
     }
 }
